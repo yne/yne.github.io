@@ -14,15 +14,31 @@
 	const otp2str = (sig, off = sig[sig.length - 1] & 0xf) => (((sig[off] & 0x7f) << 24) | ((sig[off + 1] & 0xff) << 16) | ((sig[off + 2] & 0xff) << 8) | (sig[off + 3] & 0xff)) % 1000000
 	const getOTP = async (secret) => new Uint8Array(await crypto.subtle.sign({ name: 'HMAC', hash: 'SHA-1' }, await getKey(secret), hexToBuf(getTimeCounter())))
 	const list = el("output", {})
+	const kv = (location.hash ? [...new URLSearchParams(location.hash.slice(1))] : Object.entries(localStorage)).filter(kv => [16, 32].includes(kv[1].length))
 	document.body.replaceChildren(el("form", { onsubmit() { localStorage.setItem(this.name.value, this.seed.value); render(); return false } }, [
 		el("fieldset", {}, [
 			el("legend", {}, [el("input", { name: "name", placeholder: "name", required: true })]),
-			el("input", { type: "password", name: "seed", placeholder: "seed", required: true, minLength: "32", maxLength: "32" }),
+			el("input", { type: "password", name: "seed", placeholder: "seed (16|32)", required: true, pattern: "(.{16}|.{32})" }),
 			el("input", { type: "submit", value: "+" })
 		]), list]));
 	const onclick = function () { const txt = this.innerText; setTimeout(() => this.innerText = txt, 500); navigator.clipboard.writeText(txt); this.innerText = 'copied!' }
-	const render = async () => list.replaceChildren(...await Promise.all(Object.entries(localStorage).map(async ([name, seed]) => el("fieldset", {}, [
+	const render = async () => list.replaceChildren(...await Promise.all(kv.map(async ([name, seed]) => el("fieldset", {}, [
 		el("legend", {}, [name]), el("button", { type: "button", onclick }, [String(otp2str(await getOTP(seed))).padStart(6, 0)]), el("button", { type: "button", onclick() { if (!confirm(`delete ${name}?`)) return; localStorage.removeItem(name); render() } }, ["×"])
-	]))))
+	]))), el("progress", { max: 30, value: Math.round(new Date().getTime() / 1000.0) % 30 }))
 	setInterval(render, 1000); render()
 </script>
+<style>
+	progress {
+		width: 100%;
+	}
+
+	legend {
+		display: contents;
+	}
+
+	fieldset {
+		display: grid;
+		gap: .5em;
+		grid-template-columns: auto 6em 1.5em;
+	}
+</style>
